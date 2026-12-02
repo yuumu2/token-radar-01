@@ -85,7 +85,7 @@
         <div id="method">
           <section class="evidence-panel growth-panel" aria-labelledby="growth-title">
             <h3 id="growth-title">Seven-day growth: tested, not used</h3>
-            <p>We tested seven-day growth in both models. The growth experiment worsened leave-one-out error for the value model, and the odds variant with growth had worse walk-forward Brier than the shipped age-only fit. The shipped score omits growth.</p>
+            <p>We tested seven-day growth in both models. The growth experiment worsened leave-one-out error for the value model. In the odds model, growth added directly to age improved walk-forward Brier but worsened ten-fold Brier, and a term is kept only if it improves both tests. The shipped score omits growth.</p>
             <p id="growth-validation" class="evidence-note"></p>
           </section>
           <section class="evidence-panel" aria-labelledby="bootstrap-sensitivity-title">

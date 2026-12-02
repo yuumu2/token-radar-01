@@ -147,7 +147,7 @@ function isEligible(protocol: Protocol): boolean {
 // Editorial field notes from the operator. These only extend the generated farm plans.
 // They are the only post-snapshot content in the entry and never affect scoring.
 const OPERATOR_NOTES = new Map([
-  ['onre', 'Field note from the operator, who farms OnRe directly: the reinsurance vaults have run since its July 2025 listing without a depeg the operator can recall, and liquidity has always been sufficient to enter and exit.'],
+  ['onre', 'Field note from the operator (late November 2026), who farms OnRe directly: the reinsurance vaults have run since its July 2025 listing without a depeg the operator can recall, and liquidity has always been sufficient to enter and exit.'],
   ['plume-vaults', "Caution from the operator's desk check (late November 2026, after the 2026-11-14 snapshot): Plume Vaults routes exposure into RWA yield vaults such as YieldFi yUSD, whose redemption is not instant - NAV is updated twice a week, redemptions wait for two updates and depend on the manager setting funds aside - and the only yUSD pool on Plume held about $5 of liquidity with no trades. Verify your exit route with a small test redemption before depositing size."],
 ]);
 
@@ -385,10 +385,13 @@ function fitAndValidateValue(peers: ValuePeer[]) {
   const sorted = [...offsetResiduals].sort((a, b) => a - b);
   const q25 = quantile(sorted, 0.25);
   const q75 = quantile(sorted, 0.75);
-  const covered = sorted.filter((residual, i) => {
-    const others = sorted.filter((_, j) => j !== i);
-    return residual >= quantile(others, 0.25) && residual <= quantile(others, 0.75);
-  }).length;
+  const trainResiduals = train.map((p, i) => {
+    const fold = fitValue(train.filter((_, j) => j !== i));
+    return fold.size(p.logTvl) + fold.offset(p.category) - p.logMcap;
+  }).sort((a, b) => a - b);
+  const trainQ25 = quantile(trainResiduals, 0.25);
+  const trainQ75 = quantile(trainResiduals, 0.75);
+  const covered = walkForwardOffsets.filter(residual => residual >= trainQ25 && residual <= trainQ75).length;
   return {
     fit,
     validation: {
@@ -400,7 +403,7 @@ function fitAndValidateValue(peers: ValuePeer[]) {
       },
       residual_q25: q25,
       residual_q75: q75,
-      range_coverage: covered / peers.length,
+      range_coverage: covered / test.length,
       experiment: {
         growth_age_loo_error_x: 10 ** median(growthAgeResiduals.map(Math.abs)),
         full_combo_loo_error_x: 10 ** median(fullComboResiduals.map(Math.abs)),
@@ -420,11 +423,12 @@ interface OddsPeer {
 }
 
 const oddsTerms = [
-  { term: 'Age (log years listed)', verdict: 'kept' },
-  { term: '+ Category token share (k=10 shrinkage)', verdict: 'mixed - not used' },
-  { term: '+ Size (log10 TVL)', verdict: 'not used' },
-  { term: '+ Chain count (log)', verdict: 'not used' },
-  { term: '+ 7d growth', verdict: 'not used' },
+  { term: 'Age (log years listed)', verdict: 'kept', selection: [0] },
+  { term: '+ Category token share (k=10 shrinkage)', verdict: 'mixed - not used', selection: [0, 1] },
+  { term: '+ Size (log10 TVL)', verdict: 'not used', selection: [0, 1, 2] },
+  { term: '+ Chain count (log)', verdict: 'not used', selection: [0, 1, 2, 3] },
+  { term: '+ 7d growth', verdict: 'not used', selection: [0, 1, 2, 3, 4] },
+  { term: 'Age + 7d growth (direct)', verdict: 'not used', selection: [0, 4] },
 ];
 
 function tokenCount(peers: OddsPeer[]): number {
@@ -435,7 +439,8 @@ function sigmoid(logit: number): number {
   return 1 / (1 + Math.exp(-logit));
 }
 
-function fitLogit(train: OddsPeer[], featureCount: number) {
+function fitLogit(train: OddsPeer[], selection: number[]) {
+  const featureCount = selection.length;
   const n = train.length;
   const tokens = tokenCount(train);
   const baseRate = tokens / n;
@@ -450,7 +455,8 @@ function fitLogit(train: OddsPeer[], featureCount: number) {
   const features = (p: OddsPeer) => {
     const group = categories.get(p.category);
     const share = group ? (group.tokens + baseRate * 10) / (group.n + 10) : baseRate;
-    return [p.logAge, share, p.logTvl, p.logChains, p.growth].slice(0, featureCount);
+    const allFeatures = [p.logAge, share, p.logTvl, p.logChains, p.growth];
+    return selection.map(index => allFeatures[index]);
   };
   const matrix = train.map(features);
   const means = matrix[0].map((_, j) => matrix.reduce((sum, row) => sum + row[j], 0) / n);
@@ -489,16 +495,15 @@ function brier(peers: OddsPeer[], predict: (peer: OddsPeer, index: number) => nu
 
 function fitAndValidateOdds(peers: OddsPeer[]) {
   if (peers.length < 2) throw new Error('Odds validation requires at least two peers');
-  const fit = fitLogit(peers, 1);
+  const fit = fitLogit(peers, [0]);
   const { train, test } = halfSplit(peers);
   const walkForwardBase = tokenCount(train) / train.length;
   const withToken = tokenCount(peers);
   const baseRate = withToken / peers.length;
-  const terms = oddsTerms.map((term, index) => {
-    const featureCount = index + 1;
+  const terms = oddsTerms.map(({ selection, ...term }) => {
     const folds = Array.from({ length: Math.min(10, peers.length) }, (_, fold) =>
-      fitLogit(peers.filter((_, i) => i % 10 !== fold), featureCount));
-    const earlierFit = fitLogit(train, featureCount);
+      fitLogit(peers.filter((_, i) => i % 10 !== fold), selection));
+    const earlierFit = fitLogit(train, selection);
     return {
       ...term,
       tenfold_brier: brier(peers, (peer, i) => folds[i % 10].predict(peer)),
@@ -580,7 +585,7 @@ function bootstrapSensitivity(
   let positiveAgeCount = 0;
   const brierScores: number[] = [];
   for (let i = 0; i < oddsResamples; i++) {
-    const oddsFit = fitLogit(resample(oddsPeers), 1);
+    const oddsFit = fitLogit(resample(oddsPeers), [0]);
     if (oddsFit.coefficients[0] > 0) positiveAgeCount++;
     brierScores.push(brier(oddsPeers, oddsFit.predict));
   }
@@ -648,7 +653,7 @@ export function buildRadar(snapshot: Snapshot) {
       logAge: Math.log(age / 365),
       logTvl: Math.log10(Math.max(p.tvl_usd, 1)),
       logChains: Math.log(Math.max(p.chains.length, 1)),
-      growth: Math.max(-30, Math.min(60, (p.change_7d ?? 0) * 100)) / 100,
+      growth: Math.max(-30, Math.min(60, p.change_7d ?? 0)) / 100,
     }];
   });
   const value = fitAndValidateValue(valuePeers);

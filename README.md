@@ -14,7 +14,7 @@ The value model fits a line to log10 market cap versus log10 TVL using 128 token
 
 The age-only logistic model uses log years since listing. It fits on 302 peers listed at least 730 days before the snapshot, of which 205 have a recorded token (base rate 0.679). Missing listing dates use 365 days for row scoring. The dashboard shows the pre-multiplication launch value next to the implied value and displays the odds used in the calculation. Implied value equals launch value × odds, rounded to whole dollars with a $1 minimum. The odds are the recorded token history of comparable long-listed peers, not a forecast of whether or when a protocol launches a token.
 
-The P25–P75 range comes from leave-one-out residuals from the size curve with category offsets, measured as predicted minus actual log10 market cap. Multiply launch value × odds by 10^(-q75) for the low end and 10^(-q25) for the high end. Coverage is measured out of sample by checking each peer against the P25–P75 band formed from the other 127 peers’ leave-one-out residuals.
+The P25–P75 range comes from leave-one-out residuals from the size curve with category offsets, measured as predicted minus actual log10 market cap. Multiply launch value × odds by 10^(-q75) for the low end and 10^(-q25) for the high end. Coverage is measured out of sample on the walk-forward split: the band is the P25–P75 of leave-one-out residuals within the earlier-listed half of the peers, and 42.19% of the later-listed peers' actual market caps fell inside that band around the earlier-half fit.
 
 No protocol name is special-cased in scoring. Name patterns affect eligibility only. The operator notes for OnRe and Plume Vaults appear in the farm steps and do not affect scoring. They are the only post-snapshot content in the entry.
 
@@ -28,7 +28,7 @@ No protocol name is special-cased in scoring. Name patterns affect eligibility o
 | Leave-one-out typical error, size + category offsets | 3.78× |
 | Walk-forward typical error, size + category offsets | 4.17× |
 | Leave-one-out log10 residual q25 / q75 | −0.619717 / 0.558266 |
-| Held-out peers inside the P25–P75 band | 50.00% |
+| Later-listed peers inside the earlier-half P25–P75 band | 42.19% |
 | Odds peers / with token / base rate | 302 / 205 / 0.679 |
 | Odds ten-fold Brier / base-rate reference | 0.2018 / 0.2180 |
 | Odds walk-forward Brier / base-rate reference | 0.2417 / 0.2863 |

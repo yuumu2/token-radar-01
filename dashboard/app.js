@@ -156,8 +156,9 @@ function evidenceRow(term, cells, verdict, detail) {
 function renderMethod() {
   const { evidence, category_offsets, model, validation } = radar;
   const valueGrowth = evidence.value_terms.find(term => term.term === '+ 7d growth');
-  const oddsGrowth = evidence.odds_terms.find(term => term.term === '+ 7d growth');
-  byId('growth-validation').textContent = `${valueGrowth.detail} Walk-forward Brier was ${oddsGrowth.walk_forward_brier.toFixed(4)} with growth and ${validation.odds.walk_forward_brier.toFixed(4)} for age alone.`;
+  const direct = evidence.odds_terms.find(term => term.term === 'Age + 7d growth (direct)');
+  const ageOnly = evidence.odds_terms[0];
+  byId('growth-validation').textContent = `${valueGrowth.detail} Added directly to age in the odds model, growth gave ten-fold Brier ${direct.tenfold_brier.toFixed(4)} and walk-forward Brier ${direct.walk_forward_brier.toFixed(4)}, against ${ageOnly.tenfold_brier.toFixed(4)} and ${ageOnly.walk_forward_brier.toFixed(4)} for age alone — better on one test, worse on the other, so it is not used.`;
   const valueCell = metrics => metrics ? {
     value: miss(metrics),
     note: `${pct(metrics.within2x)} within 2× · median ${fixed(metrics.median_ratio)}×`,
@@ -225,7 +226,7 @@ function renderMethod() {
       el('li', `${bootstrap.top_name} holds #1 in ${percent(bootstrap.top1_share)} of ${number(bootstrap.value_resamples)} value resamples and stays in the top five in ${percent(bootstrap.top5_share)}.${successor}`),
       el('li', `Removing the ${categoryName(single.category)} offset (${single.offset_x.toFixed(2)}×, based on ${peers}) moves ${bootstrap.top_name} from #${single.actual_rank} to #${single.counterfactual_rank}. ${single.new_top_name} ranks #1.`),
       ...bootstrap.neutralisation.map(({ max_peers, categories, top_rank }) =>
-        el('li', `Neutralising offsets with at most ${max_peers} ${max_peers === 1 ? 'peer' : 'peers'} (${categories} categories) puts ${bootstrap.top_name} at #${top_rank}.`)),
+        el('li', `Neutralising category offsets estimated from ${max_peers === 1 ? 'a single peer' : 'at most two peers'} (${categories} categories) puts ${bootstrap.top_name} at #${top_rank}.`)),
       el('li', `The odds age coefficient is positive in ${percent(bootstrap.odds_age_positive_share)} of ${number(bootstrap.odds_resamples)} resamples. The median Brier score on the original peers is ${bootstrap.odds_brier_median.toFixed(4)}, with a P95–P5 spread of ${bootstrap.odds_brier_spread.toFixed(4)}.`),
     );
   }
