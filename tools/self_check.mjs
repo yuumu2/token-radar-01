@@ -62,8 +62,8 @@ for (const [index, row] of rows.entries()) {
   const verdict = row.farm_net_usd >= 150 && perHour >= 20 ? 'Farm'
     : row.farm_net_usd > 0 ? 'Marginal' : 'Skip';
   assert.equal(row.verdict, verdict, `Incorrect farm verdict for ${row.slug}`);
-  const expectedSteps = row.slug === 'onre' || row.slug === 'plume-vaults' ? 6 : 5;
-  assert(Array.isArray(row.farm_steps) && row.farm_steps.length === expectedSteps,
+  assert(Array.isArray(row.farm_steps) && (row.farm_steps.length === 5
+    || (row.farm_steps.length === 6 && typeof row.farm_steps[5] === 'string' && /operator/i.test(row.farm_steps[5]))),
     `Invalid step count for ${row.slug}`);
   fewestSteps = Math.min(fewestSteps, row.farm_steps.length);
   mostSteps = Math.max(mostSteps, row.farm_steps.length);

@@ -75,6 +75,7 @@ function renderOverview() {
   const valueKept = evidence.value_terms.filter(term => term.verdict === 'kept').length;
   const oddsKept = evidence.odds_terms.filter(term => term.verdict === 'kept').length;
   const young = rows.filter(row => row.odds_extrapolated).length;
+  byId('odds-extrapolation').textContent = ` ${young} of ${rows.length} ranked rows are younger than the youngest odds peer, so their odds are extrapolated from the age curve.`;
   const cards = [
     ['Leave-one-out miss', miss(loo.size_offsets), `Typical error · ${number(value_peers)} peers`],
     ['Walk-forward miss', miss(walk_forward.size_offsets), 'Typical error · later-listed half'],
@@ -211,12 +212,30 @@ function renderMethod() {
   }
   const sensitivity = byId('sensitivity');
   const comparison = evidence.sensitivity;
+  const bootstrap = comparison.bootstrap;
+  const bootstrapList = byId('bootstrap-sensitivity');
+  if (bootstrap) {
+    const percent = share => `${(share * 100).toFixed(1)}%`;
+    const single = bootstrap.single_offset;
+    const successor = bootstrap.successor_name
+      ? ` ${bootstrap.successor_name} takes #1 in ${percent(bootstrap.successor_share_displaced)} of resamples that displace ${bootstrap.top_name}.`
+      : '';
+    const peers = single.peer_names.length ? single.peer_names.join(', ') : 'no peers';
+    bootstrapList.append(
+      el('li', `${bootstrap.top_name} holds #1 in ${percent(bootstrap.top1_share)} of ${number(bootstrap.value_resamples)} value resamples and stays in the top five in ${percent(bootstrap.top5_share)}.${successor}`),
+      el('li', `Removing the ${categoryName(single.category)} offset (${single.offset_x.toFixed(2)}×, based on ${peers}) moves ${bootstrap.top_name} from #${single.actual_rank} to #${single.counterfactual_rank}. ${single.new_top_name} ranks #1.`),
+      ...bootstrap.neutralisation.map(({ max_peers, categories, top_rank }) =>
+        el('li', `Neutralising offsets with at most ${max_peers} ${max_peers === 1 ? 'peer' : 'peers'} (${categories} categories) puts ${bootstrap.top_name} at #${top_rank}.`)),
+      el('li', `The odds age coefficient is positive in ${percent(bootstrap.odds_age_positive_share)} of ${number(bootstrap.odds_resamples)} resamples. The median Brier score on the original peers is ${bootstrap.odds_brier_median.toFixed(4)}, with a P95–P5 spread of ${bootstrap.odds_brier_spread.toFixed(4)}.`),
+    );
+  }
   sensitivity.append(el('p', `${comparison.thin_categories} of ${comparison.categories} snapshot categories and ${comparison.thin_ranked_categories} of ${comparison.ranked_categories} ranked categories have at most one value peer.`, 'evidence-note'));
-  const onre = radar.rows.find(row => row.slug === 'onre');
-  if (onre) {
-    const offset = category_offsets.find(entry => entry.category === onre.category);
-    sensitivity.append(el('p', `${onre.name} worked example`, 'worked-label'),
-      el('p', `${launchFormula(onre, fit, offset)} ${usd(onre.launch_value_usd)}`, 'formula evidence-note'));
+  const example = radar.rows.filter(row => row.verdict === 'Farm' && row.farm_steps?.length === 5)
+    .sort((a, b) => a.rank - b.rank)[0] ?? radar.rows[0];
+  if (example) {
+    const offset = category_offsets.find(entry => entry.category === example.category);
+    sensitivity.append(el('p', `${example.name} worked example`, 'worked-label'),
+      el('p', `${launchFormula(example, fit, offset)} ${usd(example.launch_value_usd)}`, 'formula evidence-note'));
   }
   const top = el('ol', undefined, 'neutral-ranks');
   for (const row of comparison.neutral_top) {
@@ -309,9 +328,7 @@ function renderProfile(row, offsets) {
   );
   const grid = el('div', undefined, 'profile-grid');
   grid.append(protocol, valuation, economics);
-  const plan = el('section', undefined, 'profile-steps');
-  plan.append(el('h3', 'Farm steps'), steps(row));
-  body.replaceChildren(context, grid, plan);
+  body.replaceChildren(context, grid);
 }
 
 function renderRankRow(row, index, expanded) {
@@ -364,6 +381,9 @@ function renderInlinePlan(row) {
   const budgetLine = `Position band top ${usd(row.farm_budget_usd)} · Estimated transaction cost ${usd(tx)} · ${radar.farm_assumptions.hours} hours · Net after fees ${usd(row.farm_net_usd)} · ${hourly.format(row.farm_per_hour_usd)}/hour`;
   content.append(el('h3', `${row.name} farm steps`),
     el('p', `${budgetLine} · ${farmAllocation(radar.farm_assumptions)}`), steps(row));
+  const profileLink = el('a', 'Open full profile', 'profile-link');
+  profileLink.href = '#profile';
+  content.append(profileLink);
   cell.append(content);
   tr.append(cell);
   return tr;
@@ -381,6 +401,7 @@ function setupBoard() {
   const container = byId('rows');
   const sortButtons = [...document.querySelectorAll('[data-sort]')];
   const scroller = container.closest('.ranking-scroll');
+  const verdictOrder = { Farm: 0, Marginal: 1, Skip: 2 };
   let sortKey = 'rank';
   let direction = 1;
   let expandedSlug = null;
@@ -390,6 +411,10 @@ function setupBoard() {
   for (const value of categoryValues) category.add(new Option(categoryName(value), JSON.stringify(value)));
   for (const value of [...new Set(rows.flatMap(row => row.chains))].sort()) chain.add(new Option(value, value));
 
+  function sortValue(row) {
+    return sortKey === 'verdict' ? verdictOrder[row.verdict] : row[sortKey];
+  }
+
   function renderRows(resetScroll = false, focusSlug = null) {
     const query = search.value.trim().toLowerCase();
     const chosenCategory = category.value ? JSON.parse(category.value) : undefined;
@@ -398,7 +423,7 @@ function setupBoard() {
       && (!chain.value || row.chains.includes(chain.value))
       && (!verdict.value || row.verdict === verdict.value)
       && (!watchlist.checked || row.watchlist));
-    visible.sort((a, b) => direction * (a[sortKey] - b[sortKey]) || a.rank - b.rank);
+    visible.sort((a, b) => direction * (sortValue(a) - sortValue(b)) || a.rank - b.rank);
 
     const fragment = document.createDocumentFragment();
     let focusButton;

@@ -33,7 +33,7 @@
           <h2 id="board-title">Protocol rankings</h2>
           <p id="count" role="status"></p>
         </div>
-        <p class="odds-note">The odds column is the recorded token history of comparable long-listed peers, not a forecast of whether or when a protocol launches a token. Implied value equals fitted launch value × odds. Both values appear side by side in the table.</p>
+        <p class="odds-note">The odds column is the recorded token history of comparable long-listed peers, not a forecast of whether or when a protocol launches a token. Implied value equals fitted launch value × odds. Both values appear side by side in the table. <span id="odds-extrapolation"></span></p>
         <form id="filters" class="filters" role="search" aria-label="Filter rankings">
           <label>Search <input id="search" type="search" placeholder="Protocol name or slug"></label>
           <label>Category <select id="category"><option value="">All categories</option></select></label>
@@ -61,9 +61,9 @@
                 <th scope="col" class="num"><button type="button" data-sort="implied_value_usd">Implied <span aria-hidden="true">↕</span></button></th>
                 <th scope="col" class="num"><button type="button" data-sort="odds">Odds <span aria-hidden="true">↕</span></button></th>
                 <th scope="col" class="num">P25–P75</th>
-                <th scope="col">Verdict</th>
+                <th scope="col"><button type="button" data-sort="verdict">Verdict <span aria-hidden="true">↕</span></button></th>
                 <th scope="col" class="num"><button type="button" data-sort="farm_net_usd">Net after fees <span aria-hidden="true">↕</span></button></th>
-                <th scope="col" class="num">$/hour</th>
+                <th scope="col" class="num"><button type="button" data-sort="farm_per_hour_usd">$/hour <span aria-hidden="true">↕</span></button></th>
                 <th scope="col"><span class="sr-only">Expand farm plan</span></th>
               </tr>
             </thead>
@@ -88,14 +88,10 @@
             <p>We tested seven-day growth in both models. The growth experiment worsened leave-one-out error for the value model, and the odds variant with growth had worse walk-forward Brier than the shipped age-only fit. The shipped score omits growth.</p>
             <p id="growth-validation" class="evidence-note"></p>
           </section>
-          <section class="evidence-panel" aria-labelledby="independent-sensitivity-title">
-            <h3 id="independent-sensitivity-title">Sensitivity (independent re-computation)</h3>
-            <ul>
-              <li>#1 Polymarket International holds #1 in 64% of 1,000 bootstrap resamples of the 128 tokenized peers and stays in the top 5 in 99%; when #1 moves, it goes almost always to Steakhouse Financial.</li>
-              <li>The Prediction Market category offset (x2.54) rests on a single peer, Rain. Removing that offset moves Polymarket from #1 to #3 (confirmed by independent re-computation).</li>
-              <li>Neutralising every category offset based on one peer or fewer (12 categories) still leaves Polymarket #2; extending that to two peers or fewer (20 categories) leaves it #3. The top group's membership does not change.</li>
-              <li>The token-odds age coefficient is positive in all 500 bootstrap resamples and its Brier score is stable around 0.200 (spread 0.004). Ranking uncertainty comes from the value model's coefficients and thin-category offsets, not from the odds.</li>
-            </ul>
+          <section class="evidence-panel" aria-labelledby="bootstrap-sensitivity-title">
+            <h3 id="bootstrap-sensitivity-title">Bootstrap sensitivity</h3>
+            <ul id="bootstrap-sensitivity"></ul>
+            <p class="evidence-note">Computed by this entry from the snapshot at build time with a fixed seed, so these figures reproduce exactly on every run.</p>
           </section>
           <div class="evidence">
             <section aria-labelledby="value-title">

@@ -6,7 +6,7 @@
 
 Token Launch Radar is an entry in the [make.fun token-radar-01 competition](https://make.fun/bounty/token-radar-01).
 
-Launch Radar ranks eligible pre-token protocols using only the sealed snapshot. The kit snapshot dated 2026-11-14 yields 197 ranked protocols and covers all 40 watchlist entries.
+Launch Radar ranks eligible pre-token protocols from the sealed snapshot. The only content written after the snapshot date is the pair of operator field notes quoted in two farm plans; they are labelled as operator notes, dated where they postdate the snapshot, and never affect scoring. The kit snapshot dated 2026-11-14 yields 197 ranked protocols and covers all 40 watchlist entries.
 
 ## Valuation and token odds
 
@@ -14,9 +14,9 @@ The value model fits a line to log10 market cap versus log10 TVL using 128 token
 
 The age-only logistic model uses log years since listing. It fits on 302 peers listed at least 730 days before the snapshot, of which 205 have a recorded token (base rate 0.679). Missing listing dates use 365 days for row scoring. The dashboard shows the pre-multiplication launch value next to the implied value and displays the odds used in the calculation. Implied value equals launch value × odds, rounded to whole dollars with a $1 minimum. The odds are the recorded token history of comparable long-listed peers, not a forecast of whether or when a protocol launches a token.
 
-The P25–P75 range comes from leave-one-out residuals from the size curve with category offsets, measured as predicted minus actual log10 market cap. Multiply launch value × odds by 10^(-q75) for the low end and 10^(-q25) for the high end.
+The P25–P75 range comes from leave-one-out residuals from the size curve with category offsets, measured as predicted minus actual log10 market cap. Multiply launch value × odds by 10^(-q75) for the low end and 10^(-q25) for the high end. Coverage is measured out of sample by checking each peer against the P25–P75 band formed from the other 127 peers’ leave-one-out residuals.
 
-No protocol name is special-cased in scoring. Name patterns affect eligibility only. The operator notes for OnRe and Plume Vaults appear in the farm steps and do not affect scoring.
+No protocol name is special-cased in scoring. Name patterns affect eligibility only. The operator notes for OnRe and Plume Vaults appear in the farm steps and do not affect scoring. They are the only post-snapshot content in the entry.
 
 ## Validation on the kit snapshot
 
@@ -28,12 +28,12 @@ No protocol name is special-cased in scoring. Name patterns affect eligibility o
 | Leave-one-out typical error, size + category offsets | 3.78× |
 | Walk-forward typical error, size + category offsets | 4.17× |
 | Leave-one-out log10 residual q25 / q75 | −0.619717 / 0.558266 |
-| Held-out peers inside the P25–P75 band | 50.78% |
+| Held-out peers inside the P25–P75 band | 50.00% |
 | Odds peers / with token / base rate | 302 / 205 / 0.679 |
 | Odds ten-fold Brier / base-rate reference | 0.2018 / 0.2180 |
 | Odds walk-forward Brier / base-rate reference | 0.2417 / 0.2863 |
 
-Typical error is the median multiplicative miss. Category offsets increased the median leave-one-out error from 3.40× to 3.78× while increasing the share within 2× from 32.0% to 34.4%. Walk-forward tests train on the earlier-listed half and test on the later-listed half. The age-only odds model improved on the base-rate reference in both tests. Adding category token share improved ten-fold Brier and worsened walk-forward Brier relative to age alone, so the shipped odds model uses age alone.
+Typical error is the median multiplicative miss. Category offsets increased the median leave-one-out error from 3.40× to 3.78× while increasing the share within 2× from 32.0% to 34.4%. Walk-forward tests train on the earlier-listed half and test on the later-listed half. The age-only odds model improved on the base-rate reference in both tests. Adding category token share improved ten-fold Brier and worsened walk-forward Brier relative to age alone, so the shipped odds model uses age alone. The entry computes the dashboard’s sensitivity panel at build time with a seeded bootstrap over the snapshot peers.
 
 ## Eligibility and accounting
 

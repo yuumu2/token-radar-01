@@ -55,7 +55,7 @@ function main(args: string[]): number {
     copyFiles(join(here, directory), join(out, directory));
   }
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: 65_536 }));
-  console.log(`token radar: wrote ${board.length} ranked rows and dossier to ${out}`);
+  console.log(`token radar: wrote ${board.length} ranked rows (snapshot ${snapshot.as_of}) and dossier to ${out}`);
   return 0;
 }
 

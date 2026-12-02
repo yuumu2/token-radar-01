@@ -7,8 +7,6 @@ const FARM_TX_OTHER_USD = 10;
 const FARM_VERDICT_NET_MIN = 150;
 const FARM_VERDICT_PER_HOUR_MIN = 20;
 
-const EXPERIMENT_GROWTH_AGE_LOO_ERROR_X = 3.84;
-const EXPERIMENT_FULL_COMBO_LOO_ERROR_X = 4.22;
 
 interface Protocol {
   slug: string;
@@ -147,15 +145,20 @@ function isEligible(protocol: Protocol): boolean {
 }
 
 // Editorial field notes from the operator. These only extend the generated farm plans.
+// They are the only post-snapshot content in the entry and never affect scoring.
 const OPERATOR_NOTES = new Map([
-  ['onre', 'Field note from the operator, who farms OnRe directly: the reinsurance vaults have run since its July 2025 listing without a depeg the operator can recall, liquidity has always been sufficient to enter and exit, and the points balance keeps accruing while the position is held.'],
-  ['plume-vaults', "Caution from the operator's desk check (late November 2026): Plume Vaults routes exposure into RWA yield vaults such as YieldFi yUSD, whose redemption is not instant - NAV is updated twice a week, redemptions wait for two updates and depend on the manager setting funds aside - and the only yUSD pool on Plume held about $5 of liquidity with no trades. Verify your exit route with a small test redemption before depositing size."],
+  ['onre', 'Field note from the operator, who farms OnRe directly: the reinsurance vaults have run since its July 2025 listing without a depeg the operator can recall, and liquidity has always been sufficient to enter and exit.'],
+  ['plume-vaults', "Caution from the operator's desk check (late November 2026, after the 2026-11-14 snapshot): Plume Vaults routes exposure into RWA yield vaults such as YieldFi yUSD, whose redemption is not instant - NAV is updated twice a week, redemptions wait for two updates and depend on the manager setting funds aside - and the only yUSD pool on Plume held about $5 of liquidity with no trades. Verify your exit route with a small test redemption before depositing size."],
 ]);
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function quantile(sorted: number[], fraction: number): number {
+  return sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor(fraction * sorted.length)))];
 }
 
 function compareText(a: string, b: string): number {
@@ -169,6 +172,9 @@ const categoryActions = {
   lending: 'Where collateralized borrowing is available, supply supported collateral, borrow below 50% loan-to-value, monitor liquidation thresholds, then repay and withdraw.',
   dexs: 'Choose a core supported pair, provide a small amount of liquidity, and make modest swaps for actual needs. Track fees and impermanent loss before adding liquidity.',
   rwa: 'Complete onboarding and KYC where required. If eligible, subscribe to a documented tokenized treasury or credit product and hold through a full interest cycle, subject to redemption terms.',
+  prediction: 'Take only small positions in markets whose resolution criteria you have read in full, keep a record of each position and its resolution source, and avoid markets with thin liquidity or ambiguous terms.',
+  chain: 'Use the chain itself with a small wallet: follow the official docs to bridge or acquire the native asset, make ordinary transactions, and try the flagship apps in the official ecosystem list.',
+  basis: 'Where the documented basis strategy accepts deposits, deposit a small amount of the supported collateral, and review the funding-rate exposure and both hedge legs before adding.',
   generic: 'Pick one documented core action, try it with a small test amount, verify the resulting balance or receipt, and check that you can exit before committing more.',
 };
 
@@ -179,7 +185,36 @@ const entrySurfaces = {
   lending: 'the supply markets page',
   dexs: 'the liquidity pools page',
   rwa: 'the subscription and onboarding page',
+  prediction: 'the markets page',
+  chain: 'the official bridge and ecosystem page',
+  basis: 'the strategy deposit page',
   generic: 'the main app dashboard',
+};
+
+const reviewItems = {
+  vaults: 'Compare the vault allocations and NAV drift with the stated strategy, and confirm the curator has not changed the mandate.',
+  staking: 'Review validator exposure, the current slashing terms, and the unstaking queue or withdrawal window.',
+  bridges: 'Re-verify both endpoints, the supported assets, and the return route before relying on the position.',
+  lending: 'Check the health factor and collateral ratio against the liquidation thresholds at current prices.',
+  dexs: 'Check the active fee tier and price range, and compare impermanent loss against simply holding the pair.',
+  rwa: 'Check the next redemption window and NAV update schedule, and whether redemption terms have changed.',
+  prediction: 'Review each open position against current prices and the market resolution criteria.',
+  chain: 'Review your on-chain balances and activity, and confirm the documented bridge route still works.',
+  basis: 'Review the funding rate, the hedge leg, and the spread between the legs against the entry terms.',
+  generic: 'Review the position against the documented parameters and any governance changes since entry.',
+};
+
+const familyRisks = {
+  vaults: 'Name the concrete risks before depositing: curator or strategy failure, depeg of an underlying asset, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  staking: 'Name the concrete risks before staking: validator slashing, lock-up or unstaking delays, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  bridges: 'Name the concrete risks before bridging: bridge contract failure, liquidity drying up on the far side, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  lending: 'Name the concrete risks before depositing: liquidation if collateral falls, interest-rate spikes, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  dexs: 'Name the concrete risks before depositing: impermanent loss, drifting out of range, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  rwa: 'Name the concrete risks before depositing: redemption gates, manager discretion over payouts, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  prediction: 'Name the concrete risks before depositing: disputed or ambiguous resolutions, thin-market slippage, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  chain: 'Name the concrete risks before depositing: bridge risk on the way in, thin exit liquidity, and smart-contract risk. Keep an exit route available and never farm with funds needed elsewhere.',
+  basis: 'Name the concrete risks before depositing: funding-rate flips, hedge-leg failure, and depeg of the collateral asset. Keep an exit route available and never farm with funds needed elsewhere.',
+  generic: 'Review smart-contract and depeg risk before depositing. Keep an exit route available and never farm with funds needed elsewhere.',
 };
 
 function positionTier(tvl: number) {
@@ -192,6 +227,15 @@ function positionTier(tvl: number) {
 const typicalFees = new Map([
   ['Solana', 'Typical Solana fees are well under $0.10 per transaction.'],
   ['Ethereum', 'Typical Ethereum mainnet fees are $5–$25 per transaction in normal conditions.'],
+  ['Binance', 'Typical BNB Chain fees are under $0.50 per transaction.'],
+  ['Bitcoin', 'Typical Bitcoin fees vary with mempool demand, roughly $1–$10 per transaction.'],
+  ['Hyperliquid L1', 'Typical Hyperliquid fees are under $0.10 per transaction.'],
+  ['Sui', 'Typical Sui fees are well under $0.10 per transaction.'],
+  ['Stellar', 'Typical Stellar fees are a fraction of a cent per transaction.'],
+  ['Monad', 'Typical Monad fees are well under $0.10 per transaction.'],
+  ['Avalanche', 'Typical Avalanche C-Chain fees are under $0.50 per transaction.'],
+  ['Polygon', 'Typical Polygon fees are under $0.10 per transaction.'],
+  ['Algorand', 'Typical Algorand fees are a fraction of a cent per transaction.'],
 ]);
 const layerTwoChains = new Set(['Base', 'Arbitrum', 'Optimism', 'Starknet', 'zkSync Era', 'Ink', 'Mantle', 'Morph', 'World Chain']);
 
@@ -204,13 +248,15 @@ function farmPlan(protocol: Protocol): string[] {
     : "Check the chain's typical transaction fee before sizing.");
   const family = category === null ? undefined : familyByCategory.get(category);
   const action = family ?? (category === 'Lending' || category === 'Uncollateralized Lending' ? 'lending'
-    : category === 'Dexs' ? 'dexs' : category === 'RWA' ? 'rwa' : 'generic');
+    : category === 'Dexs' ? 'dexs' : category === 'RWA' ? 'rwa'
+    : category === 'Prediction Market' ? 'prediction' : category === 'Chain' ? 'chain'
+    : category === 'Basis Trading' ? 'basis' : 'generic');
   return [
     `Read ${name}'s official docs and announcements, confirm whether a points or rewards program is currently announced, and use the official app to locate ${entrySurfaces[action]} on ${chain}.`,
     `For ${name} on ${chain}, follow the documented workflow. ${categoryActions[action]}`,
     `Use ${band} as the position-size band if proceeding on ${chain}. ${fee} Check the live fee before signing.`,
-    `Spend 10 minutes weekly reviewing the position over a 3-6 month horizon. Keep records of deposits, including amounts, dates, and transaction hashes, for any future snapshot.`,
-    `Review smart-contract and depeg risk before depositing. Keep an exit route available and never farm with funds needed elsewhere.`,
+    `Spend 10 minutes weekly reviewing the position over a 3-6 month horizon. ${reviewItems[action]} Keep records of deposits, including amounts, dates, and transaction hashes, for any future snapshot.`,
+    familyRisks[action],
   ];
 }
 
@@ -219,6 +265,8 @@ interface ValuePeer {
   logTvl: number;
   logMcap: number;
   listed: number;
+  growth: number;
+  ageNorm: number;
 }
 
 function fitValue(peers: ValuePeer[]) {
@@ -272,24 +320,75 @@ function valueMetrics(residuals: number[]) {
   };
 }
 
+function olsFit(features: number[][], targets: number[]): number[] {
+  const width = features[0].length;
+  const equations = Array.from({ length: width }, () => Array<number>(width + 1).fill(0));
+  features.forEach((row, i) => {
+    for (let j = 0; j < width; j++) {
+      for (let k = 0; k < width; k++) equations[j][k] += row[j] * row[k];
+      equations[j][width] += row[j] * targets[i];
+    }
+  });
+
+  const coefficients = Array<number>(width).fill(0);
+  const pivotColumns: number[] = [];
+  for (let column = 0; column < width; column++) {
+    const row = pivotColumns.length;
+    let pivot = row;
+    for (let i = row + 1; i < width; i++) {
+      if (Math.abs(equations[i][column]) > Math.abs(equations[pivot][column])) pivot = i;
+    }
+    const divisor = equations[pivot][column];
+    // A rank-deficient fit leaves free coefficients at zero.
+    if (Math.abs(divisor) < 1e-12) continue;
+    [equations[row], equations[pivot]] = [equations[pivot], equations[row]];
+    for (let j = column; j <= width; j++) equations[row][j] /= divisor;
+    for (let i = 0; i < width; i++) {
+      if (i === row) continue;
+      const factor = equations[i][column];
+      for (let j = column; j <= width; j++) equations[i][j] -= factor * equations[row][j];
+    }
+    pivotColumns.push(column);
+  }
+  pivotColumns.forEach((column, row) => { coefficients[column] = equations[row][width]; });
+  return coefficients;
+}
+
 function fitAndValidateValue(peers: ValuePeer[]) {
   if (peers.length < 2) throw new Error('Value validation requires at least two peers');
   const fit = fitValue(peers);
   const sizeResiduals: number[] = [];
   const offsetResiduals: number[] = [];
+  const growthAgeResiduals: number[] = [];
+  const fullComboResiduals: number[] = [];
   peers.forEach((p, i) => {
-    const fold = fitValue(peers.filter((_, j) => j !== i));
+    const training = peers.filter((_, j) => j !== i);
+    const fold = fitValue(training);
     sizeResiduals.push(fold.size(p.logTvl) - p.logMcap);
-    offsetResiduals.push(fold.size(p.logTvl) + fold.offset(p.category) - p.logMcap);
+    const offsetPrediction = fold.size(p.logTvl) + fold.offset(p.category);
+    offsetResiduals.push(offsetPrediction - p.logMcap);
+
+    const m4 = olsFit(training.map(q => [1, q.logTvl, q.growth, q.ageNorm]), training.map(q => q.logMcap));
+    growthAgeResiduals.push(m4[0] + m4[1] * p.logTvl + m4[2] * p.growth + m4[3] * p.ageNorm - p.logMcap);
+
+    const m5 = olsFit(
+      training.map(q => [1, q.growth, q.ageNorm]),
+      training.map(q => q.logMcap - fold.size(q.logTvl) - fold.offset(q.category)),
+    );
+    // The experiment fits an intercept but omits it from the prediction.
+    fullComboResiduals.push(offsetPrediction + m5[1] * p.growth + m5[2] * p.ageNorm - p.logMcap);
   });
   const { train, test } = halfSplit(peers);
   const earlierFit = fitValue(train);
   const walkForwardSize = test.map(p => earlierFit.size(p.logTvl) - p.logMcap);
   const walkForwardOffsets = test.map(p => earlierFit.size(p.logTvl) + earlierFit.offset(p.category) - p.logMcap);
   const sorted = [...offsetResiduals].sort((a, b) => a - b);
-  const quantile = (f: number) => sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor(f * sorted.length)))];
-  const q25 = quantile(0.25);
-  const q75 = quantile(0.75);
+  const q25 = quantile(sorted, 0.25);
+  const q75 = quantile(sorted, 0.75);
+  const covered = sorted.filter((residual, i) => {
+    const others = sorted.filter((_, j) => j !== i);
+    return residual >= quantile(others, 0.25) && residual <= quantile(others, 0.75);
+  }).length;
   return {
     fit,
     validation: {
@@ -301,7 +400,11 @@ function fitAndValidateValue(peers: ValuePeer[]) {
       },
       residual_q25: q25,
       residual_q75: q75,
-      range_coverage: offsetResiduals.filter(r => r >= q25 && r <= q75).length / peers.length,
+      range_coverage: covered / peers.length,
+      experiment: {
+        growth_age_loo_error_x: 10 ** median(growthAgeResiduals.map(Math.abs)),
+        full_combo_loo_error_x: 10 ** median(fullComboResiduals.map(Math.abs)),
+      },
     },
   };
 }
@@ -418,6 +521,110 @@ function fitAndValidateOdds(peers: OddsPeer[]) {
   };
 }
 
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface BoardInput {
+  slug: string;
+  name: string;
+  category: Protocol['category'];
+  tvl_usd: number;
+  logTvl: number;
+  odds: number;
+}
+
+function bootstrapSensitivity(
+  top: BoardRow,
+  inputs: BoardInput[],
+  valuePeers: ValuePeer[],
+  oddsPeers: OddsPeer[],
+  fit: ReturnType<typeof fitValue>,
+  snapshot: Snapshot,
+) {
+  const seed = 20261114;
+  const valueResamples = 1000;
+  const oddsResamples = 500;
+  const rand = mulberry32(seed);
+  const resample = <T,>(peers: T[]): T[] => peers.map(() => peers[Math.floor(rand() * peers.length)]);
+  const rankUnder = (model: Pick<typeof fit, 'size' | 'offset'>) => inputs.map(row => ({
+    ...row,
+    implied: row.tvl_usd === 0 ? 0 : 10 ** (model.size(row.logTvl) + model.offset(row.category)) * row.odds,
+  })).sort((a, b) => b.implied - a.implied || b.tvl_usd - a.tvl_usd || compareText(a.slug, b.slug));
+  const rankOfTop = (ranked: BoardInput[]) => ranked.findIndex(row => row.slug === top.slug) + 1;
+
+  let top1Count = 0;
+  let top5Count = 0;
+  const successors = new Map<string, number>();
+  for (let i = 0; i < valueResamples; i++) {
+    const ranked = rankUnder(fitValue(resample(valuePeers)));
+    const rank = rankOfTop(ranked);
+    if (rank <= 5) top5Count++;
+    if (rank === 1) {
+      top1Count++;
+    } else {
+      const name = ranked[0].name;
+      successors.set(name, (successors.get(name) ?? 0) + 1);
+    }
+  }
+  const [successorName, successorCount] = [...successors]
+    .sort(([a, countA], [b, countB]) => countB - countA || compareText(a, b))[0] ?? [null, 0];
+
+  let positiveAgeCount = 0;
+  const brierScores: number[] = [];
+  for (let i = 0; i < oddsResamples; i++) {
+    const oddsFit = fitLogit(resample(oddsPeers), 1);
+    if (oddsFit.coefficients[0] > 0) positiveAgeCount++;
+    brierScores.push(brier(oddsPeers, oddsFit.predict));
+  }
+  brierScores.sort((a, b) => a - b);
+
+  const withoutTopOffset = rankUnder({
+    size: fit.size,
+    offset: category => category === top.category ? 0 : fit.offset(category),
+  });
+  const neutralisation = [1, 2].map(maxPeers => {
+    const categories = new Set([...fit.counts].filter(([, group]) => group.n <= maxPeers).map(([category]) => category));
+    const ranked = rankUnder({
+      size: fit.size,
+      offset: category => categories.has(category) ? 0 : fit.offset(category),
+    });
+    return { max_peers: maxPeers, categories: categories.size, top_rank: rankOfTop(ranked) };
+  });
+
+  return {
+    seed,
+    value_resamples: valueResamples,
+    odds_resamples: oddsResamples,
+    top_slug: top.slug,
+    top_name: top.name,
+    top1_share: top1Count / valueResamples,
+    top5_share: top5Count / valueResamples,
+    successor_name: successorName,
+    successor_share_displaced: successorCount === 0 ? 0 : successorCount / (valueResamples - top1Count),
+    single_offset: {
+      category: top.category,
+      offset_x: 10 ** fit.offset(top.category),
+      peer_names: snapshot.protocols.filter(p => p.category === top.category
+        && !isPreToken(p) && p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0).map(p => p.name),
+      actual_rank: top.rank,
+      counterfactual_rank: rankOfTop(withoutTopOffset),
+      new_top_name: withoutTopOffset[0].name,
+    },
+    neutralisation,
+    odds_age_positive_share: positiveAgeCount / oddsResamples,
+    odds_brier_median: median(brierScores),
+    odds_brier_spread: quantile(brierScores, 0.95) - quantile(brierScores, 0.05),
+  };
+}
+
 export function buildRadar(snapshot: Snapshot) {
   const asOf = calendarDay(snapshot.as_of);
   const valuePeers = snapshot.protocols.flatMap(p =>
@@ -426,6 +633,8 @@ export function buildRadar(snapshot: Snapshot) {
       logTvl: Math.log10(p.tvl_usd),
       logMcap: Math.log10(p.mcap_usd),
       listed: p.listed_at === null ? asOf - 365 : calendarDay(p.listed_at),
+      growth: Math.max(-30, Math.min(60, p.change_7d ?? 0)) / 100,
+      ageNorm: Math.min(asOf - (p.listed_at === null ? asOf - 365 : calendarDay(p.listed_at)), 1095) / 1095,
     }] : []);
   const oddsPeers = snapshot.protocols.flatMap(p => {
     if (p.listed_at === null) return [];
@@ -452,6 +661,7 @@ export function buildRadar(snapshot: Snapshot) {
   const watchlist = new Set(snapshot.watchlist);
   const excludedCounts = exclusionRules.map(() => 0);
   const board: BoardRow[] = [];
+  const boardInputs: BoardInput[] = [];
   const neutralValues = new Map<string, number>();
   let pretoken = 0;
 
@@ -481,6 +691,14 @@ export function buildRadar(snapshot: Snapshot) {
     const perHour = Math.round(net / FARM_HOURS * 10) / 10;
     const verdict = net >= FARM_VERDICT_NET_MIN && perHour >= FARM_VERDICT_PER_HOUR_MIN
       ? 'Farm' : net > 0 ? 'Marginal' : 'Skip';
+    boardInputs.push({
+      slug: p.slug,
+      name: p.name,
+      category: p.category,
+      tvl_usd: p.tvl_usd,
+      logTvl: Math.log10(Math.max(p.tvl_usd, 1)),
+      odds,
+    });
     board.push({
       slug: p.slug,
       name: p.name,
@@ -570,11 +788,12 @@ export function buildRadar(snapshot: Snapshot) {
           loo: loo.size_offsets, walk_forward: walkForward.size_offsets,
           detail: `Kept for the within-2x and walk-forward gains: LOO typical error worsens (x${looSize} → x${looOff}) while LOO within-2x improves (${w2Size} → ${w2Off}) and walk-forward typical error improves (x${wfSize} → x${wfOff}).`,
         },
-        { term: '+ 7d growth', verdict: 'dropped', detail: `Project experiment: growth + age OLS increased LOO typical error to ${EXPERIMENT_GROWTH_AGE_LOO_ERROR_X.toFixed(2)}x.` },
-        { term: '+ Age', verdict: 'dropped', detail: `Project experiment: the full combination of size, category offsets, growth, and age increased LOO typical error to ${EXPERIMENT_FULL_COMBO_LOO_ERROR_X.toFixed(2)}x.` },
+        { term: '+ 7d growth', verdict: 'dropped', detail: `Project experiment: growth + age OLS increased LOO typical error to ${value.validation.experiment.growth_age_loo_error_x.toFixed(2)}x.` },
+        { term: '+ Age', verdict: 'dropped', detail: `Project experiment: the full combination of size, category offsets, growth, and age increased LOO typical error to ${value.validation.experiment.full_combo_loo_error_x.toFixed(2)}x.` },
       ],
       odds_terms: oddsModel.terms,
       sensitivity: {
+        bootstrap: board.length ? bootstrapSensitivity(board[0], boardInputs, valuePeers, oddsPeers, value.fit, snapshot) : null,
         categories: categoryOffsets.length,
         thin_categories: thinCategories.length,
         ranked_categories: rankedCategories.size,
