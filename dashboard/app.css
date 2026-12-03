@@ -81,6 +81,16 @@ a { color: var(--accent); text-underline-offset: .24em; }
   border-radius: .72rem;
   background: var(--panel);
 }
+#model-strip { margin-bottom: .8rem; padding: .7rem .85rem; }
+#model-strip h2 { font-size: 1rem; letter-spacing: 0; }
+#model-strip-lines {
+  display: grid;
+  gap: .24rem;
+  margin-top: .35rem;
+  color: var(--muted);
+  font-size: .79rem;
+  font-variant-numeric: tabular-nums;
+}
 .section-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; }
 #count { color: var(--muted); font-size: .8rem; }
 .odds-note {

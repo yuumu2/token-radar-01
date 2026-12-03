@@ -158,6 +158,28 @@ function evidenceRow(term, cells, verdict, detail) {
   return row;
 }
 
+function renderModelStrip() {
+  const { accounting, validation, evidence } = radar;
+  const { tokenized, pretoken, ranked, excluded_total } = accounting;
+  const { value_peers, loo, walk_forward, odds } = validation;
+  const { fitted, odds_terms } = evidence;
+  const ageOnly = odds_terms.find(term => term.term === 'Age (log years listed)');
+  const direct = odds_terms.find(term => term.term === 'Age + 7d growth (direct)');
+  const brier = term => `${term.tenfold_brier.toFixed(4)} ten-fold and ${term.walk_forward_brier.toFixed(4)} walk-forward`;
+  const typicalError = metrics => `×${miss(metrics).slice(1)}`;
+  const method = el('a', 'Method & evidence');
+  method.href = '#model';
+  const drivers = el('p', `Snapshot drivers tested: TVL, age, and seven-day growth. TVL and age are kept. Seven-day growth is not used: the direct odds test split the Brier results (${brier(direct)} with growth vs ${brier(ageOnly)} for age alone). The value-model project experiment worsened the fit. See `);
+  drivers.append(method, '.');
+
+  byId('model-strip-lines').append(
+    el('p', `Launched and pre-token never mix. The ${number(tokenized)} tokenized peers supply recorded launches for fitting. The ${number(pretoken)} pre-token protocols are scoring candidates only, with ${number(ranked)} ranked below and ${number(excluded_total)} named one by one in the annex.`),
+    el('p', `Launch value = 10^(${fitted.intercept.toFixed(3)} + ${fitted.slope.toFixed(4)} × log10 TVL) × category offset. Fitted on ${number(value_peers)} launched peers. Typical error: ${typicalError(loo.size_offsets)} leave-one-out and ${typicalError(walk_forward.size_offsets)} walk-forward.`),
+    el('p', `Token odds are a logistic on log age (time without a token), fitted on ${number(odds.peers)} launched peers with recorded outcomes. Base rate: ${(odds.base_rate * 100).toFixed(1)}%. Brier: ${brier(odds)}. Implied value = launch value × odds.`),
+    drivers,
+  );
+}
+
 function renderMethod() {
   const { evidence, category_offsets, model, validation } = radar;
   const valueGrowth = evidence.value_terms.find(term => term.term === '+ 7d growth');
@@ -613,6 +635,7 @@ function setupAnnex() {
 if (radar && Array.isArray(radar.rows) && Array.isArray(radar.annex)
   && radar.farm_assumptions && typeof radar.checksum === 'string') {
   renderOverview();
+  renderModelStrip();
   setupBoard();
   setupAnnex();
   renderMethod();
