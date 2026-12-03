@@ -58,4 +58,4 @@ node main.ts --input /path/to/snapshot.json --output ./out
 node tools/self_check.mjs /path/to/snapshot.json ./out/board.json ./out/data.js
 ```
 
-Open `out/dashboard/index.html` to browse the rankings and methodology offline. A model strip above the rankings states the fitted formulas, launched fit sets, and headline validation figures, rendered from the same data as the Method & evidence section. The dashboard recomputes the board checksum and ledger checks from `data.js`. The output also contains `board.json`, `dossier.json`, and the packaged screenshots.
+Open `out/dashboard/index.html` to browse the rankings and methodology offline. A model strip above the rankings states the fitted formulas, the fit cohorts, and headline validation figures, rendered from the same data as the Method & evidence section. The dashboard recomputes the board checksum and ledger checks from `data.js`. The output also contains `board.json`, `dossier.json`, and the packaged screenshots.

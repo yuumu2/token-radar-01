@@ -160,7 +160,7 @@ function evidenceRow(term, cells, verdict, detail) {
 
 function renderModelStrip() {
   const { accounting, validation, evidence } = radar;
-  const { tokenized, pretoken, ranked, excluded_total } = accounting;
+  const { pretoken, ranked, excluded_total } = accounting;
   const { value_peers, loo, walk_forward, odds } = validation;
   const { fitted, odds_terms } = evidence;
   const ageOnly = odds_terms.find(term => term.term === 'Age (log years listed)');
@@ -173,9 +173,9 @@ function renderModelStrip() {
   drivers.append(method, '.');
 
   byId('model-strip-lines').append(
-    el('p', `Launched and pre-token never mix. The ${number(tokenized)} tokenized peers supply recorded launches for fitting. The ${number(pretoken)} pre-token protocols are scoring candidates only, with ${number(ranked)} ranked below and ${number(excluded_total)} named one by one in the annex.`),
+    el('p', `The two fits use recorded history only. Launch value is fitted on launched (tokenized) peers alone. Token odds are fitted on all ${number(odds.peers)} protocols listed at least 730 days before the snapshot — ${number(odds.with_token)} with a recorded token, ${number(odds.peers - odds.with_token)} still without one; the still-without ones are the no-token outcomes. Every one of the ${number(pretoken)} pre-token protocols is scored: ${number(ranked)} ranked below, ${number(excluded_total)} named one by one in the annex.`),
     el('p', `Launch value = 10^(${fitted.intercept.toFixed(3)} + ${fitted.slope.toFixed(4)} × log10 TVL) × category offset. Fitted on ${number(value_peers)} launched peers. Typical error: ${typicalError(loo.size_offsets)} leave-one-out and ${typicalError(walk_forward.size_offsets)} walk-forward.`),
-    el('p', `Token odds are a logistic on log age (time without a token), fitted on ${number(odds.peers)} launched peers with recorded outcomes. Base rate: ${(odds.base_rate * 100).toFixed(1)}%. Brier: ${brier(odds)}. Implied value = launch value × odds.`),
+    el('p', `Token odds are a logistic on log years since listing, fitted on the ${number(odds.peers)} long-listed peers above. Base rate: ${(odds.base_rate * 100).toFixed(1)}%. Brier: ${brier(odds)}. Implied value = launch value × odds.`),
     drivers,
   );
 }
