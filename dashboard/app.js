@@ -96,10 +96,10 @@ function renderOverview() {
   const { total, tokenized, pretoken, ranked, excluded_total, excluded_by_reason } = accounting;
   const exclusionText = excluded_by_reason.map(item => `${item.reason} ${number(item.count)}`).join(' · ');
   byId('accounting').append(
-    el('strong', `${number(total)} snapshot protocols`),
-    ` = ${number(tokenized)} tokenized + ${number(pretoken)} pre-token. `,
-    `${number(pretoken)} pre-token = ${number(ranked)} ranked + ${number(excluded_total)} excluded (${exclusionText}).`,
-    ` All ${number(excluded_total)} are named with their rule and figures in the annex below.`,
+    el('strong', `${number(total)} snapshot protocols — every one accounted for, none dropped`),
+    ` = ${number(tokenized)} tokenized peers + ${number(pretoken)} pre-token. `,
+    `${number(pretoken)} pre-token = ${number(ranked)} ranked on the board + ${number(excluded_total)} named one by one in the annex below (${exclusionText}), `,
+    `each with the rule that placed it there and the same fitted figures.`,
   );
 
   const sum = rows.reduce((value, row) => value + row.implied_value_usd, 0);
@@ -117,7 +117,7 @@ function renderOverview() {
     [`${number(accounted)} / ${number(total)} accounted`,
       accounted === total && total === tokenized + pretoken && pretoken === ranked + excluded_total
         && excluded === excluded_total && rows.length === ranked],
-    [`${number(radar.annex.length)} excluded protocols named in the annex`,
+    [`${number(radar.annex.length)} annex protocols named, each with its reason`,
       radar.annex.length === excluded_total
         && new Set(radar.annex.map(row => row.slug)).size === radar.annex.length
         && radar.annex.every(row => typeof row.reason === 'string' && row.reason.length > 0)],
@@ -575,7 +575,7 @@ function setupAnnex() {
     const scrollTop = resetScroll ? 0 : scroller.scrollTop;
     container.replaceChildren(fragment);
     scroller.scrollTop = scrollTop;
-    byId('annex-count').textContent = `${number(visible.length)} of ${number(rows.length)} excluded protocols`;
+    byId('annex-count').textContent = `${number(visible.length)} of ${number(rows.length)} annex protocols`;
     focusButton?.focus({ preventScroll: true });
   }
 

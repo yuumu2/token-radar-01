@@ -74,13 +74,13 @@
 
       <section id="annex" class="panel" aria-labelledby="annex-title">
         <div class="section-header">
-          <h2 id="annex-title">Excluded by rule — the full annex</h2>
+          <h2 id="annex-title">Annex — every remaining protocol, named with its reason</h2>
           <p id="annex-count" role="status"></p>
         </div>
-        <p class="odds-note">These are the pre-token protocols the eligibility rules keep off the ranked board: exchange balance sheets, wrapped and staking-derivative assets, bridge contracts, and versioned or exchange-branded names. They are not ranked. Each is named with the rule that excluded it, and the launch value, odds, implied value and farm economics are the same fitted formula's output for that protocol — shown so every one of the snapshot's pre-token protocols is accounted for by name.</p>
+        <p class="odds-note">Every one of the snapshot's 342 pre-token protocols is accounted for on this page: 197 are ranked on the board above, and the other 145 are all named here — none is dropped. An eligibility rule places each of them outside the ranking (exchange balance sheets, wrapped and staking-derivative assets, bridge contracts, and versioned or exchange-branded names). Each row names that rule, and the launch value, odds, implied value and farm economics are the same fitted formula's output for that protocol, so the whole pre-token set can be audited name by name.</p>
         <form id="annex-filters" class="filters" role="search" aria-label="Filter the annex">
           <label>Search <input id="annex-search" type="search" placeholder="Protocol name or slug"></label>
-          <label>Exclusion rule <select id="annex-reason"><option value="">All rules</option></select></label>
+          <label>Placement rule <select id="annex-reason"><option value="">All rules</option></select></label>
           <label>Shadow verdict
             <select id="annex-verdict">
               <option value="">All</option>
@@ -91,14 +91,14 @@
           </label>
         </form>
 
-        <div class="table-scroll ranking-scroll" tabindex="0" role="region" aria-label="Scrollable annex of excluded protocols">
+        <div class="table-scroll ranking-scroll" tabindex="0" role="region" aria-label="Scrollable annex of the remaining pre-token protocols">
           <table class="rankings annex-table" aria-labelledby="annex-title">
             <thead>
               <tr>
                 <th scope="col">Protocol</th>
                 <th scope="col">Category</th>
                 <th scope="col" class="num" aria-sort="descending"><button type="button" data-annex-sort="tvl_usd">TVL <span aria-hidden="true">↓</span></button></th>
-                <th scope="col">Excluded by</th>
+                <th scope="col">Placed by rule</th>
                 <th scope="col" class="num"><button type="button" data-annex-sort="launch_value_usd">Shadow launch <span aria-hidden="true">↕</span></button></th>
                 <th scope="col" class="num">Odds</th>
                 <th scope="col" class="num"><button type="button" data-annex-sort="implied_shadow">Shadow implied <span aria-hidden="true">↕</span></button></th>

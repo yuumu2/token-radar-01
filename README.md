@@ -39,9 +39,9 @@ Typical error is the median multiplicative miss. Category offsets increased the 
 
 Both token fields must be empty, with no TVL floor for ranking. The board excludes CEX, Liquid Staking, Liquid Restaking, Restaked BTC, and any category containing “Bridge”. It also excludes names ending in a version marker, containing the whole words “wrapped”, “staked”, or “staking”, or starting with Binance, Coinbase, Bybit, Kraken, Bitget, OKX, Bitfinex, or Gemini.
 
-The 758 snapshot protocols comprise 416 with recorded tokens and 342 pre-token protocols. Of the pre-token protocols, 197 are ranked and 145 are excluded. Counting each exclusion once by its first matching rule gives 85 excluded-category rows, 44 bridge-category rows, 11 version-marker rows, 5 wrapped/staked/staking rows, and 0 exchange-brand rows.
+The 758 snapshot protocols comprise 416 with recorded tokens and 342 pre-token protocols — every one accounted for, none dropped. Of the pre-token protocols, 197 are ranked on the board and the other 145 are named in the annex. Counting each annex placement once by its first matching rule gives 85 excluded-category rows, 44 bridge-category rows, 11 version-marker rows, 5 wrapped/staked/staking rows, and 0 exchange-brand rows.
 
-None of the 145 vanishes from the entry. The dashboard's annex lists every excluded pre-token protocol by name, with the first rule that excluded it, the same fitted formula's launch value, odds and implied value (shadow figures — the annex is not a ranking), and the same farm economics and generated farm plan the board rows carry. The ranked board itself is unchanged.
+None of the 145 vanishes from the entry. The dashboard's annex lists every one of them by name, with the first rule that placed it there, the same fitted formula's launch value, odds and implied value (shadow figures — the annex is not a ranking), and the same farm economics and generated farm plan the board rows carry. The ranked board itself is unchanged.
 
 ## Farm plans and verdicts
 
