@@ -72,6 +72,47 @@
         </div>
       </section>
 
+      <section id="annex" class="panel" aria-labelledby="annex-title">
+        <div class="section-header">
+          <h2 id="annex-title">Excluded by rule — the full annex</h2>
+          <p id="annex-count" role="status"></p>
+        </div>
+        <p class="odds-note">These are the pre-token protocols the eligibility rules keep off the ranked board: exchange balance sheets, wrapped and staking-derivative assets, bridge contracts, and versioned or exchange-branded names. They are not ranked. Each is named with the rule that excluded it, and the launch value, odds, implied value and farm economics are the same fitted formula's output for that protocol — shown so every one of the snapshot's pre-token protocols is accounted for by name.</p>
+        <form id="annex-filters" class="filters" role="search" aria-label="Filter the annex">
+          <label>Search <input id="annex-search" type="search" placeholder="Protocol name or slug"></label>
+          <label>Exclusion rule <select id="annex-reason"><option value="">All rules</option></select></label>
+          <label>Shadow verdict
+            <select id="annex-verdict">
+              <option value="">All</option>
+              <option>Farm</option>
+              <option>Marginal</option>
+              <option>Skip</option>
+            </select>
+          </label>
+        </form>
+
+        <div class="table-scroll ranking-scroll" tabindex="0" role="region" aria-label="Scrollable annex of excluded protocols">
+          <table class="rankings annex-table" aria-labelledby="annex-title">
+            <thead>
+              <tr>
+                <th scope="col">Protocol</th>
+                <th scope="col">Category</th>
+                <th scope="col" class="num" aria-sort="descending"><button type="button" data-annex-sort="tvl_usd">TVL <span aria-hidden="true">↓</span></button></th>
+                <th scope="col">Excluded by</th>
+                <th scope="col" class="num"><button type="button" data-annex-sort="launch_value_usd">Shadow launch <span aria-hidden="true">↕</span></button></th>
+                <th scope="col" class="num">Odds</th>
+                <th scope="col" class="num"><button type="button" data-annex-sort="implied_shadow">Shadow implied <span aria-hidden="true">↕</span></button></th>
+                <th scope="col">Shadow verdict</th>
+                <th scope="col" class="num"><button type="button" data-annex-sort="farm_net_usd">Net after fees <span aria-hidden="true">↕</span></button></th>
+                <th scope="col" class="num">$/hour</th>
+                <th scope="col"><span class="sr-only">Expand farm plan</span></th>
+              </tr>
+            </thead>
+            <tbody id="annex-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="profile" class="panel profile" aria-labelledby="profile-title">
         <div class="section-header">
           <h2 id="profile-title">Protocol profile</h2>

@@ -99,6 +99,7 @@ function renderOverview() {
     el('strong', `${number(total)} snapshot protocols`),
     ` = ${number(tokenized)} tokenized + ${number(pretoken)} pre-token. `,
     `${number(pretoken)} pre-token = ${number(ranked)} ranked + ${number(excluded_total)} excluded (${exclusionText}).`,
+    ` All ${number(excluded_total)} are named with their rule and figures in the annex below.`,
   );
 
   const sum = rows.reduce((value, row) => value + row.implied_value_usd, 0);
@@ -116,6 +117,10 @@ function renderOverview() {
     [`${number(accounted)} / ${number(total)} accounted`,
       accounted === total && total === tokenized + pretoken && pretoken === ranked + excluded_total
         && excluded === excluded_total && rows.length === ranked],
+    [`${number(radar.annex.length)} excluded protocols named in the annex`,
+      radar.annex.length === excluded_total
+        && new Set(radar.annex.map(row => row.slug)).size === radar.annex.length
+        && radar.annex.every(row => typeof row.reason === 'string' && row.reason.length > 0)],
   ];
   for (const [label, passes] of checks) {
     const check = el('li', undefined, passes ? 'pass' : 'fail');
@@ -251,6 +256,7 @@ function renderMethod() {
   const labels = {
     formula: 'Scoring formula', fit: 'Size curve', offsets: 'Category offsets', odds: 'Token odds',
     tvl: 'Zero or missing TVL', range: 'Valuation range', verdict: 'Farm planning assumptions', eligibility: 'Eligibility', scoring: 'Scoring rules',
+    annex: 'Excluded-by-rule annex',
   };
   byId('method-copy').append(...facts(Object.entries(model).map(([key, value]) => [labels[key] ?? key, value])).children);
 }
@@ -488,9 +494,127 @@ function setupBoard() {
   renderProfile(rows[0], offsets);
 }
 
-if (radar && Array.isArray(radar.rows) && radar.farm_assumptions && typeof radar.checksum === 'string') {
+function setupAnnex() {
+  const rows = radar.annex;
+  const search = byId('annex-search');
+  const reason = byId('annex-reason');
+  const verdict = byId('annex-verdict');
+  const container = byId('annex-rows');
+  const sortButtons = [...document.querySelectorAll('[data-annex-sort]')];
+  const scroller = container.closest('.ranking-scroll');
+  const farm = radar.farm_assumptions;
+  let sortKey = 'tvl_usd';
+  let direction = -1;
+  let expandedSlug = null;
+
+  for (const item of radar.accounting.excluded_by_reason) {
+    if (item.count > 0) reason.add(new Option(item.reason, item.reason));
+  }
+
+  const sortValue = row => sortKey === 'implied_shadow' ? row.implied_value_usd : row[sortKey];
+
+  function renderRows(resetScroll = false, focusSlug = null) {
+    const query = search.value.trim().toLowerCase();
+    const visible = rows.filter(row => (!query || `${row.name} ${row.slug}`.toLowerCase().includes(query))
+      && (!reason.value || row.reason === reason.value)
+      && (!verdict.value || row.verdict === verdict.value));
+    visible.sort((a, b) => direction * (sortValue(a) - sortValue(b))
+      || (a.slug < b.slug ? -1 : Number(a.slug > b.slug)));
+
+    const fragment = document.createDocumentFragment();
+    let focusButton;
+    visible.forEach((row, index) => {
+      const expanded = row.slug === expandedSlug;
+      const planId = `annex-plan-${row.slug}`;
+      const tr = el('tr', undefined, `rank-row${index % 2 ? ' alternate' : ''}${expanded ? ' expanded' : ''}`);
+      tr.dataset.slug = row.slug;
+      const protocol = el('td', undefined, 'protocol-cell');
+      const button = el('button', row.name, 'protocol-button ellipsis');
+      button.type = 'button';
+      button.title = row.name;
+      button.setAttribute('aria-expanded', String(expanded));
+      if (expanded) button.setAttribute('aria-controls', planId);
+      protocol.append(button);
+      const odds = el('td', pct(row.odds), 'num');
+      if (row.odds_extrapolated) odds.append(extrapolationTag());
+      const status = el('td');
+      status.append(pill(row.verdict));
+      const expand = el('td', expanded ? '−' : '+', 'expand-icon');
+      expand.setAttribute('aria-hidden', 'true');
+      tr.append(protocol, el('td', categoryName(row.category)), el('td', compact(row.tvl_usd), 'num'),
+        el('td', row.reason, 'reason-cell'), el('td', compact(row.launch_value_usd), 'num'),
+        odds, el('td', compact(row.implied_value_usd), 'num implied'), status,
+        el('td', compact(row.farm_net_usd), 'num'), el('td', hourly.format(row.farm_per_hour_usd), 'num'), expand);
+      fragment.append(tr);
+
+      if (expanded) {
+        const plan = el('tr', undefined, 'inline-plan');
+        const cell = el('td');
+        cell.colSpan = 11;
+        const content = el('div', undefined, 'plan-content');
+        content.id = planId;
+        const budgetLine = `Position band top ${usd(row.farm_budget_usd)} · Estimated transaction cost ${usd(transactionCost(row))} · ${farm.hours} hours · Net after fees ${usd(row.farm_net_usd)} · ${hourly.format(row.farm_per_hour_usd)}/hour`;
+        content.append(el('h3', `${row.name} farm steps`),
+          el('p', `Not ranked — excluded by rule: ${row.reason}`),
+          el('p', `${budgetLine} · ${farmAllocation(farm)}`),
+          el('p', `Shadow valuation range ${range(row, compact)} · P25–P75 from the same residual band as the ranked board`),
+          steps(row));
+        cell.append(content);
+        plan.append(cell);
+        fragment.append(plan);
+      }
+      if (row.slug === focusSlug) focusButton = button;
+    });
+    if (!visible.length) {
+      const empty = el('tr');
+      const cell = el('td', 'No protocols match these filters.', 'empty');
+      cell.colSpan = 11;
+      empty.append(cell);
+      fragment.append(empty);
+    }
+    const scrollTop = resetScroll ? 0 : scroller.scrollTop;
+    container.replaceChildren(fragment);
+    scroller.scrollTop = scrollTop;
+    byId('annex-count').textContent = `${number(visible.length)} of ${number(rows.length)} excluded protocols`;
+    focusButton?.focus({ preventScroll: true });
+  }
+
+  byId('annex-filters').addEventListener('submit', event => event.preventDefault());
+  search.addEventListener('input', () => renderRows(true));
+  for (const control of [reason, verdict]) control.addEventListener('change', () => renderRows(true));
+  for (const button of sortButtons) {
+    button.addEventListener('click', () => {
+      direction = sortKey === button.dataset.annexSort ? -direction : -1;
+      sortKey = button.dataset.annexSort;
+      for (const header of sortButtons) {
+        const th = header.closest('th');
+        const arrow = header.querySelector('span');
+        if (header.dataset.annexSort === sortKey) {
+          th.setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
+          arrow.textContent = direction === 1 ? '↑' : '↓';
+        } else {
+          th.removeAttribute('aria-sort');
+          arrow.textContent = '↕';
+        }
+      }
+      renderRows(true);
+    });
+  }
+  container.addEventListener('click', event => {
+    const tr = event.target.closest('tr[data-slug]');
+    if (!tr) return;
+    const { slug } = tr.dataset;
+    expandedSlug = expandedSlug === slug ? null : slug;
+    renderRows(false, slug);
+  });
+  renderRows();
+}
+
+if (radar && Array.isArray(radar.rows) && Array.isArray(radar.annex)
+  && radar.farm_assumptions && typeof radar.checksum === 'string') {
   renderOverview();
   setupBoard();
+  setupAnnex();
   renderMethod();
   byId('radar').hidden = false;
 } else {

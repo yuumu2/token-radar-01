@@ -55,6 +55,31 @@ interface BoardRow {
   watchlist: boolean;
 }
 
+interface AnnexRow {
+  slug: string;
+  name: string;
+  category: string | null;
+  chains: string[];
+  tvl_usd: number;
+  change_7d: number | null;
+  listed_at: string | null;
+  age_days: number;
+  launch_value_usd: number;
+  implied_value_usd: number;
+  odds: number;
+  odds_extrapolated: boolean;
+  range_low_usd: number;
+  range_high_usd: number;
+  verdict: 'Farm' | 'Marginal' | 'Skip';
+  farm_net_usd: number;
+  farm_per_hour_usd: number;
+  farm_budget_usd: number;
+  farm_budget_low_usd: number;
+  farm_net_low_usd: number;
+  reason: string;
+  farm_steps: string[];
+}
+
 const families = {
   vaults: ['Risk Curators', 'Onchain Capital Allocator', 'Yield Aggregator', 'Collateral Markets', 'Collateral Management', 'Yield'],
   staking: ['Liquid Staking', 'Liquid Restaking', 'Restaking', 'Staking Pool'],
@@ -666,6 +691,7 @@ export function buildRadar(snapshot: Snapshot) {
   const watchlist = new Set(snapshot.watchlist);
   const excludedCounts = exclusionRules.map(() => 0);
   const board: BoardRow[] = [];
+  const annex: AnnexRow[] = [];
   const boardInputs: BoardInput[] = [];
   const neutralValues = new Map<string, number>();
   let pretoken = 0;
@@ -676,6 +702,46 @@ export function buildRadar(snapshot: Snapshot) {
     const reason = exclusionIndex(p);
     if (reason !== -1) {
       excludedCounts[reason]++;
+      const ageDays = p.listed_at === null ? 365 : asOf - calendarDay(p.listed_at);
+      const logSize = value.fit.size(Math.log10(p.tvl_usd));
+      const launch = p.tvl_usd === 0 ? 0 : 10 ** (logSize + value.fit.offset(p.category));
+      const logAge = Math.log(Math.max(ageDays, 1) / 365);
+      const odds = Math.max(0.01, Math.min(0.99, sigmoid(logitIntercept + logitAge * logAge)));
+      const { budgetHigh: budget, budgetLow } = positionTier(p.tvl_usd);
+      const participating = Math.max(FARM_PARTICIPATION_RATE * p.tvl_usd, FARM_PARTICIPATION_FLOOR_USD);
+      const share = budget / (budget + participating);
+      const expected = odds * launch * FARM_ALLOC_SHARE * share;
+      const tx = p.chains[0] === 'Ethereum' ? FARM_TX_ETH_USD : FARM_TX_OTHER_USD;
+      const net = Math.round(expected - tx);
+      const lowShare = budgetLow / (budgetLow + participating);
+      const lowNet = Math.round(odds * launch * FARM_ALLOC_SHARE * lowShare - tx);
+      const perHour = Math.round(net / FARM_HOURS * 10) / 10;
+      const verdict = net >= FARM_VERDICT_NET_MIN && perHour >= FARM_VERDICT_PER_HOUR_MIN
+        ? 'Farm' : net > 0 ? 'Marginal' : 'Skip';
+      annex.push({
+        slug: p.slug,
+        name: p.name,
+        category: p.category,
+        chains: p.chains,
+        tvl_usd: p.tvl_usd,
+        change_7d: p.change_7d,
+        listed_at: p.listed_at,
+        age_days: ageDays,
+        launch_value_usd: Math.round(launch),
+        implied_value_usd: Math.max(1, Math.round(launch * odds)),
+        odds: Number(odds.toFixed(4)),
+        odds_extrapolated: ageDays < youngestOddsPeerAge,
+        range_low_usd: Math.round(launch * 10 ** -q75 * odds),
+        range_high_usd: Math.round(launch * 10 ** -q25 * odds),
+        verdict,
+        farm_net_usd: net,
+        farm_per_hour_usd: perHour,
+        farm_budget_usd: budget,
+        farm_budget_low_usd: budgetLow,
+        farm_net_low_usd: lowNet,
+        reason: exclusionRules[reason][0],
+        farm_steps: farmPlan(p).concat(OPERATOR_NOTES.get(p.slug) ?? []),
+      });
       continue;
     }
     const ageDays = p.listed_at === null ? 365 : asOf - calendarDay(p.listed_at);
@@ -732,6 +798,7 @@ export function buildRadar(snapshot: Snapshot) {
   }
   board.sort((a, b) => b.implied_value_usd - a.implied_value_usd
     || b.tvl_usd - a.tvl_usd || compareText(a.slug, b.slug));
+  annex.sort((a, b) => b.tvl_usd - a.tvl_usd || compareText(a.slug, b.slug));
   board.forEach((row, index) => { row.rank = index + 1; });
   const neutral = [...board].sort((a, b) => neutralValues.get(b.slug)! - neutralValues.get(a.slug)!
     || b.tvl_usd - a.tvl_usd || compareText(a.slug, b.slug));
@@ -773,6 +840,7 @@ export function buildRadar(snapshot: Snapshot) {
       verdict_per_hour_min: FARM_VERDICT_PER_HOUR_MIN,
     },
     rows: board,
+    annex,
     model: {
       formula: 'Estimate launch value with the fitted log-log TVL size curve plus a shrunk category offset. Multiply launch value by token odds to get implied value, rounded to whole dollars with a minimum of $1.',
       fit: `The size curve fits market cap as recorded in the snapshot against snapshot TVL for ${valuePeers.length} tokenized peers with positive market cap and TVL. Launch value estimates the market cap a protocol of this TVL carries among those peers. It does not reconstruct a launch-day price.`,
@@ -781,7 +849,8 @@ export function buildRadar(snapshot: Snapshot) {
       odds: `Age-only logistic regression uses ${oddsPeers.length} peers listed at least 730 days before the snapshot, with a recorded token base rate of ${oddsModel.validation.base_rate.toFixed(3)}. These odds are the recorded history of comparable peers, not a forecast of whether or when any protocol launches a token.`,
       range: 'The P25–P75 range reflects leave-one-out value-model residuals only. Odds are applied as point estimates.',
       verdict: `This planning estimate assumes early users receive 10% of launch supply, with participating capital = max(${FARM_PARTICIPATION_RATE * 100}% of TVL, $${FARM_PARTICIPATION_FLOOR_USD.toLocaleString('en-US')}) per protocol. Your share uses the top of the position-size band. Net subtracts $60 on Ethereum or $10 on other chains. The 26-week plan budgets 6.3 hours for setup, weekly checks, and exit. Farm requires at least $150 net and $20 per hour. Other positive net values are Marginal. Zero or negative net values are Skip.`,
-      eligibility: 'The board requires both token fields to be empty and applies no TVL floor. It excludes CEX, Liquid Staking, Liquid Restaking, Restaked BTC, and every category containing Bridge. Names ending in a version marker such as V2 or 2.0, containing the whole words wrapped, staked, or staking, or starting with Binance, Coinbase, Bybit, Kraken, Bitget, OKX, Bitfinex, or Gemini are excluded.',
+      eligibility: "The board requires both token fields to be empty and applies no TVL floor. It excludes CEX, Liquid Staking, Liquid Restaking, Restaked BTC, and every category containing Bridge. Names ending in a version marker such as V2 or 2.0, containing the whole words wrapped, staked, or staking, or starting with Binance, Coinbase, Bybit, Kraken, Bitget, OKX, Bitfinex, or Gemini are excluded. Every pre-token protocol those rules exclude is listed by name in the annex below the board, with the rule that excluded it and the same formula's figures and farm economics, so no pre-token protocol disappears from the page.",
+      annex: "The annex lists every pre-token protocol the eligibility rules exclude, in TVL order. It is not a ranking: the launch value, odds, implied value, verdict and farm figures are the same fitted formula's output for that protocol, shown so the exclusion is auditable. The rules exclude asset types — exchange balance sheets, wrapped or staking-derivative assets, and bridge contracts — and names carrying version markers or exchange brands, not judgements about quality.",
       scoring: 'Every eligible protocol uses the same scoring formula. Protocol names determine eligibility only. Operator notes appear in farm plans and have no effect on values or ranks.',
     },
     validation: { ...value.validation, odds: oddsModel.validation },

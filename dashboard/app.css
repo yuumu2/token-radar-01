@@ -119,6 +119,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .ranking-scroll { max-height: 35rem; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .83rem; }
 .rankings { min-width: 67rem; table-layout: auto; }
+.annex-table td.reason-cell { white-space: normal; min-width: 180px; }
 th, td { padding: .48rem .6rem; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
 thead th { background: var(--raised); color: var(--muted); white-space: nowrap; font-size: .76rem; }
 .ranking-scroll thead th { position: sticky; top: 0; z-index: 1; }

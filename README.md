@@ -41,11 +41,13 @@ Both token fields must be empty, with no TVL floor for ranking. The board exclud
 
 The 758 snapshot protocols comprise 416 with recorded tokens and 342 pre-token protocols. Of the pre-token protocols, 197 are ranked and 145 are excluded. Counting each exclusion once by its first matching rule gives 85 excluded-category rows, 44 bridge-category rows, 11 version-marker rows, 5 wrapped/staked/staking rows, and 0 exchange-brand rows.
 
+None of the 145 vanishes from the entry. The dashboard's annex lists every excluded pre-token protocol by name, with the first rule that excluded it, the same fitted formula's launch value, odds and implied value (shadow figures — the annex is not a ranking), and the same farm economics and generated farm plan the board rows carry. The ranked board itself is unchanged.
+
 ## Farm plans and verdicts
 
 Farm economics are a planning estimate. Assume early users receive 10% of launch supply and competing participating capital is the larger of 10% of TVL or $2 million. Use the top of the TVL-tier position band as the budget ($1,500, $2,500, $5,000, or $10,000). The estimated share is budget ÷ (budget + participating capital). Expected value is launch value × odds × early-user allocation × estimated share.
 
-Subtract $60 in transaction costs when the first listed chain is Ethereum and $10 otherwise. Use 6.3 hours over 26 weeks for setup, weekly checks, and exit. A row earns **Farm** at ≥$150 net and ≥$20 per hour. Other positive net values are **Marginal**, and zero or negative net values are **Skip**. Farm steps ask readers to verify announced rewards in official sources and include a documented entry action, cost guidance, regular reviews, and an exit plan.
+Subtract $60 in transaction costs when the first listed chain is Ethereum and $10 otherwise. Use 6.3 hours over 26 weeks for setup, weekly checks, and exit. A row earns **Farm** at ≥$150 net and ≥$20 per hour. Other positive net values are **Marginal**, and zero or negative net values are **Skip**. Farm steps ask readers to verify announced rewards in official sources and include a documented entry action, cost guidance, regular reviews, and an exit plan. Annex rows use the same position bands, cost assumptions and verdict thresholds as ranked rows.
 
 ## Run locally
 
@@ -53,7 +55,7 @@ Use Node.js 22 or later with TypeScript stripping enabled. The entry uses the No
 
 ```sh
 node main.ts --input /path/to/snapshot.json --output ./out
-node tools/self_check.mjs /path/to/snapshot.json ./out/board.json
+node tools/self_check.mjs /path/to/snapshot.json ./out/board.json ./out/data.js
 ```
 
 Open `out/dashboard/index.html` to browse the rankings and methodology offline. The dashboard recomputes the board checksum and ledger checks from `data.js`. The output also contains `board.json`, `dossier.json`, and the packaged screenshots.
