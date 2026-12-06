@@ -92,6 +92,29 @@ a { color: var(--accent); text-underline-offset: .24em; }
   font-variant-numeric: tabular-nums;
 }
 .section-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; }
+#worked-plan { max-width: 88rem; margin: auto; }
+#worked-plan .masthead { padding-block: 2.3rem 1.8rem; }
+.worked-plan-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 1.1rem; }
+.worked-plan-grid .panel { padding: clamp(1.1rem, 2.4vw, 2.2rem); }
+#worked-plan-steps ol { padding-left: 1.8em; margin: 1.1rem 0 0; }
+#worked-plan-steps li { padding: .75rem 0 .75rem .45rem; font-size: 1.31rem; line-height: 1.48; }
+#worked-plan-steps li + li { border-top: 1px solid var(--line); }
+#worked-plan-steps li::marker { color: var(--accent); font-weight: 700; }
+#worked-plan-economics .facts { margin: .9rem 0; }
+#worked-plan-economics .facts > div { padding: .87rem 0; font-size: 1.05rem; }
+#worked-plan-economics dd { font-weight: 700; }
+#annex { scroll-margin-top: .65rem; }
+.annex-leaders { margin-top: .95rem; }
+.annex-leaders h3 { margin-bottom: .45rem; font-size: 1.13rem; }
+#annex-leaders-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr)); gap: .6rem; }
+.annex-leader { padding: .72rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--raised); }
+.annex-leader h4 { margin: 0; font-size: 1.12rem; }
+.annex-rule { color: var(--accent); font-size: .94rem; }
+.annex-leader .facts { margin-top: .4rem; }
+.annex-leader .facts > div { font-size: .94rem; }
+@media (max-width: 55rem) {
+  .worked-plan-grid { grid-template-columns: 1fr; }
+}
 #count { color: var(--muted); font-size: .8rem; }
 .odds-note {
   margin-top: .65rem;

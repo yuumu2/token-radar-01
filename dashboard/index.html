@@ -11,7 +11,7 @@
 </head>
 <body>
   <main>
-    <header class="masthead">
+    <header id="dashboard-masthead" class="masthead">
       <div>
         <p id="snapshot" class="snapshot"></p>
         <h1>Launch Radar</h1>
@@ -21,6 +21,20 @@
     </header>
     <p id="load-error" class="error" role="alert" hidden></p>
     <noscript><p class="error">Enable JavaScript to see the rankings and model evidence.</p></noscript>
+    <article id="worked-plan" aria-labelledby="worked-plan-title" hidden>
+      <header class="masthead">
+        <div>
+          <p class="snapshot">Launch Radar · Farm plan</p>
+          <h1 id="worked-plan-title"></h1>
+          <p id="worked-plan-context" class="tagline"></p>
+        </div>
+        <a href="index.html#board">Back to rankings</a>
+      </header>
+      <div class="worked-plan-grid">
+        <section class="panel" id="worked-plan-steps"><h2>Farm steps</h2></section>
+        <section class="panel" id="worked-plan-economics"><h2>Plan economics</h2></section>
+      </div>
+    </article>
     <div id="radar" hidden>
       <section id="validation" class="validation" aria-label="Model validation"></section>
       <section class="ledger" aria-label="Snapshot accounting">
@@ -83,6 +97,10 @@
           <p id="annex-count" role="status"></p>
         </div>
         <p class="odds-note">Every one of the snapshot's 342 pre-token protocols is accounted for on this page: 197 are ranked on the board above, and the other 145 are all named here — none is dropped. An eligibility rule places each of them outside the ranking (exchange balance sheets, wrapped and staking-derivative assets, bridge contracts, and versioned or exchange-branded names). Each row names that rule, and the launch value, odds, implied value and farm economics are the same fitted formula's output for that protocol, so the whole pre-token set can be audited name by name.</p>
+        <section class="annex-leaders" aria-labelledby="annex-leaders-title">
+          <h3 id="annex-leaders-title">Largest names in the annex by TVL</h3>
+          <div id="annex-leaders-list"></div>
+        </section>
         <form id="annex-filters" class="filters" role="search" aria-label="Filter the annex">
           <label>Search <input id="annex-search" type="search" placeholder="Protocol name or slug"></label>
           <label>Placement rule <select id="annex-reason"><option value="">All rules</option></select></label>

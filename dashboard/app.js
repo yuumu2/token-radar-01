@@ -141,6 +141,50 @@ function transactionCost(row) {
   return row.chains[0] === 'Ethereum' ? assumptions.tx_eth_usd : assumptions.tx_other_usd;
 }
 
+function renderWorkedPlan(row) {
+  const farm = radar.farm_assumptions;
+  document.title = `${row.name} farm plan · Launch Radar`;
+  byId('worked-plan-title').textContent = row.name;
+  byId('worked-plan-context').textContent = `${categoryName(row.category)} · TVL ${usd(row.tvl_usd)}`;
+  byId('worked-plan-steps').append(steps(row));
+  const economics = facts([
+    ['Position band top (assumed budget)', usd(row.farm_budget_usd)],
+    ['Estimated transaction cost', usd(transactionCost(row))],
+    ['Assumed time over 26 weeks', `${farm.hours} hours`],
+    ['Net after fees', usd(row.farm_net_usd)],
+    ['Net $/hour', hourly.format(row.farm_per_hour_usd)],
+    ['Fitted launch value (tokenized peers, pre-odds)', usd(row.launch_value_usd)],
+    ['Implied value (launch × odds)', usd(row.implied_value_usd)],
+    ['Peer token record (age-fitted, not a forecast)', detailPercent.format(row.odds)],
+  ]);
+  if (row.odds_extrapolated) economics.lastElementChild.lastElementChild.append(' ', extrapolationTag());
+  byId('worked-plan-economics').append(
+    economics,
+    el('p', farmAllocation(farm), 'evidence-note'),
+    el('p', radar.model.odds, 'evidence-note'),
+  );
+  byId('dashboard-masthead').hidden = true;
+  byId('worked-plan').hidden = false;
+}
+
+function renderAnnexLeaders() {
+  const list = byId('annex-leaders-list');
+  const leaders = [...radar.annex].sort((a, b) => b.tvl_usd - a.tvl_usd).slice(0, 5);
+  for (const row of leaders) {
+    const card = el('article', undefined, 'annex-leader');
+    card.append(
+      el('h4', row.name),
+      el('p', `${categoryName(row.category)} · ${row.reason}`, 'annex-rule'),
+      facts([
+        ['TVL', compact(row.tvl_usd)],
+        ['Shadow launch value', compact(row.launch_value_usd)],
+        ['Net after fees', usd(row.farm_net_usd)],
+      ]),
+    );
+    list.append(card);
+  }
+}
+
 function evidenceRow(term, cells, verdict, detail) {
   const row = el('tr');
   const name = el('th', term);
@@ -413,6 +457,9 @@ function renderInlinePlan(row) {
   const profileLink = el('a', 'Open full profile', 'profile-link');
   profileLink.href = '#profile';
   content.append(profileLink);
+  const planLink = el('a', 'Open full farm plan', 'profile-link');
+  planLink.href = `?plan=${encodeURIComponent(row.slug)}`;
+  content.append(' · ', planLink);
   cell.append(content);
   tr.append(cell);
   return tr;
@@ -634,12 +681,19 @@ function setupAnnex() {
 
 if (radar && Array.isArray(radar.rows) && Array.isArray(radar.annex)
   && radar.farm_assumptions && typeof radar.checksum === 'string') {
-  renderOverview();
-  renderModelStrip();
-  setupBoard();
-  setupAnnex();
-  renderMethod();
-  byId('radar').hidden = false;
+  const slug = new URLSearchParams(window.location.search).get('plan');
+  const plan = slug && radar.rows.find(row => row.slug === slug);
+  if (plan) {
+    renderWorkedPlan(plan);
+  } else {
+    renderOverview();
+    renderModelStrip();
+    setupBoard();
+    renderAnnexLeaders();
+    setupAnnex();
+    renderMethod();
+    byId('radar').hidden = false;
+  }
 } else {
   byId('load-error').textContent = 'Launch Radar data is missing or out of date. Open the dashboard alongside the generated v2 data.js.';
   byId('load-error').hidden = false;
